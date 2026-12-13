@@ -4,12 +4,12 @@
 ![python](https://img.shields.io/badge/python-3.12%2B-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
 
-**ClauseLens turns any MCP-capable AI (Claude, Cursor, etc.) into a contract analyst.** Point it at a lease, NDA, employment offer, SaaS agreement, or Terms of Service and it walks the AI through a disciplined workflow: fetch the document, split it into clauses, classify each against a risk taxonomy, score severity from *your* side of the deal, and — critically — verify every quote is real before showing it to you.
+**ClauseLens turns any MCP-capable AI (Claude, Cursor, etc.) into a contract analyst.** Point it at a lease, NDA, employment offer, SaaS agreement, or Terms of Service and it walks the AI through a disciplined workflow: fetch the document, split it into clauses, classify each against a risk taxonomy, score severity from *your* side of the deal, and checks every quote against the source before showing it to you.
 
-It's a remote [Model Context Protocol](https://modelcontextprotocol.io) server. The connecting AI does all the reasoning; the server just gives it sharp, safe tools and a rigorous process to follow.
+It's a remote [Model Context Protocol](https://modelcontextprotocol.io) server. The connecting AI does all the reasoning; the server gives it safe tools and a fixed process to follow.
 
 > **🔗 Live server:** `https://clauselens-mcp-production.up.railway.app/mcp`
-> No sign-up, no API key — add the URL to Claude and start analyzing.
+> No sign-up, no API key, add the URL to Claude and start analyzing.
 
 ---
 
@@ -17,11 +17,11 @@ It's a remote [Model Context Protocol](https://modelcontextprotocol.io) server. 
 
 Three design decisions make ClauseLens different from "just paste your contract into ChatGPT":
 
-1. **Zero server-side LLM calls.** The server never talks to an LLM and needs no `ANTHROPIC_API_KEY`. All intelligence lives in the AI that connects to it. The server's job is to be a *trustworthy instrument* — fetch, segment, verify — not a second brain. This makes it cheap, fast, stateless, and model-agnostic.
+1. **Zero server-side LLM calls.** The server never talks to an LLM and needs no `ANTHROPIC_API_KEY`. All intelligence lives in the AI that connects to it. The server's job is to be a *trustworthy instrument*, fetch, segment, verify, not a second brain. This makes it cheap, fast, stateless, and model-agnostic.
 
 2. **Grounding guardrail against hallucination.** AIs love to paraphrase and occasionally invent contract language. ClauseLens forces the model to call `verify_spans` and prove every quote it intends to show appears *verbatim* at the exact character offsets in the source. Anything that doesn't verify gets dropped. You never see a fabricated clause.
 
-3. **No document retention.** Contracts are sensitive. Every byte is processed in memory during the request and then gone — nothing is stored, logged, or persisted. Ever.
+3. **No document retention.** Contracts are sensitive. Every byte is processed in memory during the request and then gone, nothing is stored, logged or persisted.
 
 ---
 
@@ -47,7 +47,7 @@ You: "Analyze this freelance agreement from the contractor's side: <url>"
               │
               ▼
 You get: an overall risk score, a severity breakdown, and per-clause
-findings — each with a verbatim quote, plain-English meaning, why it
+findings, each with a verbatim quote, plain-English meaning, why it
 matters to you, and what you might do about it.
 ```
 
@@ -85,7 +85,7 @@ The AI is told to pick a **side** first (tenant vs. landlord, contractor vs. cli
 │  Prompt                                                      │
 │    analyze_contract   (injects the 7-step workflow)         │
 │                                                              │
-│  No document retention — everything in-memory               │
+│  No document retention, everything in-memory               │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -98,7 +98,7 @@ The AI is told to pick a **side** first (tenant vs. landlord, contractor vs. cli
 1. Go to **Settings → Connectors → Add custom connector**
 2. Name it `ClauseLens` and paste the URL:
    `https://clauselens-mcp-production.up.railway.app/mcp`
-3. Click **Add** / **Connect** — no sign-in required.
+3. Click **Add** / **Connect**, no sign-in required.
 4. Start a chat and try: *"Use ClauseLens to analyze this Terms of Service from the customer's side: https://example.com/terms"*
 
 ### Claude Desktop
@@ -123,7 +123,7 @@ In **Settings → MCP → Add new MCP server**, choose transport `HTTP` and ente
 
 ### Any MCP client
 
-ClauseLens speaks standard MCP over Streamable HTTP at `/mcp`. Any compliant client can connect with just the URL — there are no auth headers to configure.
+ClauseLens speaks standard MCP over Streamable HTTP at `/mcp`. Any compliant client can connect with just the URL, there are no auth headers to configure.
 
 ---
 
@@ -147,7 +147,7 @@ ClauseLens speaks standard MCP over Streamable HTTP at `/mcp`. Any compliant cli
 
 ### Prompt
 
-**`analyze_contract(document, is_url=False, perspective=None)`** — injects the full 7-step analysis workflow.
+**`analyze_contract(document, is_url=False, perspective=None)`**, injects the full 7-step analysis workflow.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -163,15 +163,15 @@ ClauseLens speaks standard MCP over Streamable HTTP at `/mcp`. Any compliant cli
 
 ## Security
 
-**SSRF hardening.** `fetch_document` blocks requests to private IP ranges (RFC 1918, loopback, link-local, and cloud metadata endpoints like `169.254.169.254`), allows only `http`/`https`, and enforces a 10-second timeout. It defends against **DNS-rebinding (TOCTOU)** by resolving the hostname once and pinning the TCP connection to that validated IP — while preserving the original hostname for TLS SNI and certificate verification. The URL is **re-validated on every redirect hop**, so a public URL can't 302 you into the internal network.
+**SSRF hardening.** `fetch_document` blocks requests to private IP ranges (RFC 1918, loopback, link-local, and cloud metadata endpoints like `169.254.169.254`), allows only `http`/`https`, and enforces a 10-second timeout. It defends against **DNS-rebinding (TOCTOU)** by resolving the hostname once and pinning the TCP connection to that validated IP, while preserving the original hostname for TLS SNI and certificate verification. The URL is **re-validated on every redirect hop**, so a public URL can't 302 you into the internal network.
 
-**Memory-exhaustion protection.** The response body is *streamed* and capped at 2 MB — the transfer aborts the instant it crosses the limit, so a hostile server can't push an unbounded payload into memory. Extracted text is further capped at 100k characters.
+**Memory-exhaustion protection.** The response body is *streamed* and capped at 2 MB, the transfer aborts the instant it crosses the limit, so a hostile server can't push an unbounded payload into memory. Extracted text is further capped at 100k characters.
 
 **No document retention.** All processing happens in memory during the request lifecycle. No contract text, extracted content, or analysis is stored, logged, or persisted.
 
 **Rate limiting.** IP-based fixed-window limiter runs in middleware before any tool logic. Default 60 req/hour per IP; returns HTTP 429 when exceeded. Tunable via `RATELIMIT_REQUESTS` / `RATELIMIT_WINDOW_SECONDS`.
 
-> **Scaling note:** the rate limiter is in-process, so counters are per-instance and reset on restart — correct for the current single-instance deployment. Multiple replicas would need a shared store (e.g. Redis).
+> **Scaling note:** the rate limiter is in-process, so counters are per-instance and reset on restart, correct for the current single-instance deployment. Multiple replicas would need a shared store (e.g. Redis).
 
 **Typed I/O.** All tool inputs and outputs are validated through Pydantic models.
 
@@ -186,7 +186,7 @@ pip install -r requirements.txt
 python server.py            # serves http://localhost:8000/mcp
 ```
 
-No configuration is required — every environment variable is optional (see `.env.example`).
+No configuration is required, every environment variable is optional (see `.env.example`).
 
 ### Running tests
 
